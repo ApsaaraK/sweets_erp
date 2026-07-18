@@ -1,0 +1,68 @@
+/* admin-phoenix.css — recolors Django admin chrome to match Phoenix branding */
+
+:root {
+  --primary: #1D3F91;
+  --primary-fg: #fff;
+  --secondary: #0F244D;
+  --accent: #F5B800;
+  --link-fg: #1D3F91;
+  --link-hover-color: #2E5EAA;
+  --link-selected-fg: #F5B800;
+  --header-color: #fff;
+  --header-branding-color: #fff;
+  --header-bg: #0F244D;
+  --header-link-color: #fff;
+  --breadcrumbs-fg: #C7D3E8;
+  --breadcrumbs-link-fg: #fff;
+  --breadcrumbs-bg: #1D3F91;
+  --button-bg: #1D3F91;
+  --button-hover-bg: #2E5EAA;
+  --default-button-bg: #1D3F91;
+  --default-button-hover-bg: #2E5EAA;
+  --close-button-bg: #6B7280;
+  --close-button-hover-bg: #4B5563;
+  --delete-button-bg: #A32D2D;
+  --delete-button-hover-bg: #791F1F;
+  --object-tools-bg: #F5B800;
+  --object-tools-hover-bg: #d9a300;
+}
+
+#header {
+  background: var(--header-bg);
+}
+
+div.breadcrumbs {
+  background: var(--breadcrumbs-bg);
+}
+
+.selector-chosen h2, .module h2, .module caption, fieldset.module h2 {
+  background: var(--secondary);
+}
+
+.object-tools a:hover, .button:hover, input[type=submit]:hover, input[type=button]:hover {
+  background: var(--button-hover-bg) !important;
+}
+
+a:link, a:visited {
+  color: var(--link-fg);
+}
+
+.selected td {
+  background: rgba(245, 184, 0, 0.06) !important;
+}
+
+#nav-sidebar .current-app .section:link, #nav-sidebar .current-app .section:visited {
+  color: var(--accent);
+  font-weight: 600;
+}
+/* Font overrides — apply Phoenix fonts to admin chrome */
+
+body, #content, .module, .form-row, table {
+  font-family: 'Inter', -apple-system, sans-serif !important;
+}
+
+#header, #site-name, .module h2, fieldset.module h2, caption,
+h1, h2, h3, .breadcrumbs {
+  font-family: 'Sora', sans-serif !important;
+  font-weight: 600 !important;
+}

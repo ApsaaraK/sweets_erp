@@ -1,0 +1,1 @@
+web: gunicorn sweets_erp.wsgi:application --log-file -

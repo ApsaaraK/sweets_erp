@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: ci_user
+          POSTGRES_PASSWORD: ci_password
+          POSTGRES_DB: ci_test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          pip install -r requirements.txt
+
+      - name: Check Django project (no errors on startup)
+        env:
+          SECRET_KEY: ci-only-secret-key-not-for-production
+          DEBUG: "False"
+          ALLOWED_HOSTS: "localhost,127.0.0.1"
+          DB_NAME: ci_test_db
+          DB_USER: ci_user
+          DB_PASSWORD: ci_password
+          DB_HOST: localhost
+          DB_PORT: 5432
+        run: |
+          python manage.py check
+
+      - name: Run migrations
+        env:
+          SECRET_KEY: ci-only-secret-key-not-for-production
+          DEBUG: "False"
+          ALLOWED_HOSTS: "localhost,127.0.0.1"
+          DB_NAME: ci_test_db
+          DB_USER: ci_user
+          DB_PASSWORD: ci_password
+          DB_HOST: localhost
+          DB_PORT: 5432
+        run: |
+          python manage.py migrate
+
+      - name: Run test suite
+        env:
+          SECRET_KEY: ci-only-secret-key-not-for-production
+          DEBUG: "False"
+          ALLOWED_HOSTS: "localhost,127.0.0.1"
+          DB_NAME: ci_test_db
+          DB_USER: ci_user
+          DB_PASSWORD: ci_password
+          DB_HOST: localhost
+          DB_PORT: 5432
+        run: |
+          python manage.py test hr_payroll inventory accounts

@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Payroll report — Phoenix{% endblock %}
+{% block content %}
+  <div class="page-title">Payroll overview</div>
+  <div class="page-title-accent"></div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-md-4">
+      <div class="metric-card">
+        <div class="metric-label">Payroll batches</div>
+        <div class="metric-value">{{ batches.count }}</div>
+      </div>
+    </div>
+  </div>
+
+  <table class="table table-phoenix">
+    <thead>
+      <tr>
+        <th>Month</th>
+        <th>Status</th>
+        <th>Employees paid</th>
+        <th>Total company cost</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for batch in batches %}
+      <tr>
+        <td class="mono">{{ batch.month }}/{{ batch.year }}</td>
+        <td><span class="badge-status">{{ batch.get_status_display }}</span></td>
+        <td>{{ batch.payslips.count }}</td>
+        <td class="mono">Rs. {{ batch.total_company_cost|floatformat:2 }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

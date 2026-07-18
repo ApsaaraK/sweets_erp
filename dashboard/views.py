@@ -1,0 +1,121 @@
+"""
+dashboard/views.py
+
+One dispatcher view (home) routes to a role-specific summary based on
+request.user.role. Kept as summary numbers and short lists, no charts.
+"""
+
+from datetime import date
+
+from django.contrib.auth.decorators import login_required
+from django.shortcuts import render
+
+from accounts.decorators import role_required
+from accounts.models import User
+from finance.models import Income
+from finance.reports import profit_and_loss
+from hr_payroll.models import Attendance, Employee, Leave, PayrollBatch
+from inventory.models import ProductionBatch, get_low_stock_materials
+
+
+@login_required
+def home(request):
+    """Routes to the correct role dashboard. Superusers see the Admin view."""
+    role = request.user.role
+    if request.user.is_superuser or role == User.Role.ADMIN:
+        return admin_dashboard(request)
+    if role == User.Role.HR:
+        return hr_dashboard(request)
+    if role == User.Role.INVENTORY:
+        return inventory_dashboard(request)
+    if role == User.Role.FINANCE:
+        return finance_dashboard(request)
+    if role == User.Role.SUPERVISOR:
+        return supervisor_dashboard(request)
+    return render(request, "dashboard/home.html", {"role": "unknown"})
+
+
+@role_required(User.Role.ADMIN)
+def admin_dashboard(request):
+    today = date.today()
+    total_employees = Employee.objects.filter(is_active=True).count()
+    current_batch = PayrollBatch.objects.filter(month=today.month, year=today.year).first()
+    pnl = profit_and_loss(today.month, today.year)
+
+    context = {
+        "role": "Admin",
+        "total_employees": total_employees,
+        "monthly_payroll_cost": current_batch.total_company_cost if current_batch else None,
+        "low_stock_count": get_low_stock_materials().count(),
+        "monthly_net_profit": pnl["net_profit"],
+        "monthly_income": pnl["total_income"],
+        "monthly_expenses": pnl["total_expenses"],
+    }
+    return render(request, "dashboard/home.html", context)
+
+
+@role_required(User.Role.HR)
+def hr_dashboard(request):
+    today = date.today()
+    attendance_today = Attendance.objects.filter(date=today)
+    attendance_summary = {
+        label: attendance_today.filter(status=code).count()
+        for code, label in Attendance.Status.choices
+    }
+    pending_leaves = Leave.objects.filter(status=Leave.Status.PENDING).select_related("employee")
+
+    context = {
+        "role": "HR",
+        "attendance_summary": attendance_summary,
+        "pending_leaves": pending_leaves,
+        "pending_leave_count": pending_leaves.count(),
+    }
+    return render(request, "dashboard/home.html", context)
+
+
+@role_required(User.Role.INVENTORY)
+def inventory_dashboard(request):
+    today = date.today()
+    low_stock = get_low_stock_materials()
+    todays_batches = ProductionBatch.objects.filter(production_date=today).select_related("product")
+
+    context = {
+        "role": "Inventory",
+        "low_stock_materials": low_stock,
+        "low_stock_count": low_stock.count(),
+        "todays_batches": todays_batches,
+    }
+    return render(request, "dashboard/home.html", context)
+
+
+@role_required(User.Role.FINANCE)
+def finance_dashboard(request):
+    today = date.today()
+    pnl = profit_and_loss(today.month, today.year)
+    pending_payments = Income.objects.filter(
+        payment_status__in=[Income.PaymentStatus.PENDING, Income.PaymentStatus.PARTIAL]
+    ).select_related("product")
+
+    context = {
+        "role": "Finance",
+        "monthly_income": pnl["total_income"],
+        "monthly_expenses": pnl["total_expenses"],
+        "monthly_net_profit": pnl["net_profit"],
+        "pending_payments": pending_payments,
+        "pending_payment_count": pending_payments.count(),
+    }
+    return render(request, "dashboard/home.html", context)
+
+
+@role_required(User.Role.SUPERVISOR)
+def supervisor_dashboard(request):
+    today = date.today()
+    todays_batches = ProductionBatch.objects.filter(production_date=today).select_related("product")
+    attendance_today = Attendance.objects.filter(date=today)
+
+    context = {
+        "role": "Supervisor",
+        "todays_batches": todays_batches,
+        "attendance_present_count": attendance_today.filter(status=Attendance.Status.PRESENT).count(),
+    }
+    return render(request, "dashboard/home.html", context)

@@ -1,0 +1,152 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Phoenix{% endblock %}
+{% block content %}
+  <div class="page-title">{{ role }} dashboard</div>
+  <div class="page-title-accent"></div>
+
+  {% if role == "Admin" %}
+    <div class="row g-3 mb-4">
+      <div class="col-md-3">
+        <div class="metric-card">
+          <div class="metric-label">Active employees</div>
+          <div class="metric-value">{{ total_employees }}</div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="metric-card">
+          <div class="metric-label">Payroll cost this month</div>
+          <div class="metric-value mono">{% if monthly_payroll_cost %}Rs. {{ monthly_payroll_cost|floatformat:2 }}{% else %}Not run yet{% endif %}</div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="metric-card">
+          <div class="metric-label">Low stock materials</div>
+          <div class="metric-value accent">{{ low_stock_count }}</div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="metric-card">
+          <div class="metric-label">Net profit this month</div>
+          <div class="metric-value mono">Rs. {{ monthly_net_profit|floatformat:2 }}</div>
+        </div>
+      </div>
+    </div>
+  {% endif %}
+
+  {% if role == "HR" %}
+    <div class="row g-3 mb-4">
+      {% for status, count in attendance_summary.items %}
+      <div class="col-md-3">
+        <div class="metric-card">
+          <div class="metric-label">{{ status }} today</div>
+          <div class="metric-value">{{ count }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    <div class="page-title" style="font-size:15px;">Pending leave requests ({{ pending_leave_count }})</div>
+    <table class="table table-phoenix">
+      <thead><tr><th>Employee</th><th>Type</th><th>Dates</th></tr></thead>
+      <tbody>
+        {% for leave in pending_leaves %}
+        <tr>
+          <td>{{ leave.employee.full_name }}</td>
+          <td>{{ leave.get_leave_type_display }}</td>
+          <td class="mono">{{ leave.start_date }} to {{ leave.end_date }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="3">No pending leave requests.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  {% if role == "Inventory" %}
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="metric-card">
+          <div class="metric-label">Materials below reorder level</div>
+          <div class="metric-value accent">{{ low_stock_count }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="page-title" style="font-size:15px;">Low stock materials</div>
+    <table class="table table-phoenix mb-4">
+      <thead><tr><th>Material</th><th>Current</th><th>Reorder level</th></tr></thead>
+      <tbody>
+        {% for m in low_stock_materials %}
+        <tr><td>{{ m.name }}</td><td class="mono">{{ m.current_stock_quantity }}</td><td class="mono">{{ m.reorder_level }}</td></tr>
+        {% empty %}
+        <tr><td colspan="3">All materials above reorder level.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <div class="page-title" style="font-size:15px;">Today's production batches</div>
+    <table class="table table-phoenix">
+      <thead><tr><th>Batch</th><th>Product</th><th>Quantity</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for b in todays_batches %}
+        <tr><td class="mono">{{ b.batch_number }}</td><td>{{ b.product.name }}</td><td>{{ b.quantity_produced }}</td><td><span class="badge-status">{{ b.get_status_display }}</span></td></tr>
+        {% empty %}
+        <tr><td colspan="4">No production batches today.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  {% if role == "Finance" %}
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="metric-card">
+          <div class="metric-label">Income this month</div>
+          <div class="metric-value mono">Rs. {{ monthly_income|floatformat:2 }}</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="metric-card">
+          <div class="metric-label">Expenses this month</div>
+          <div class="metric-value mono">Rs. {{ monthly_expenses|floatformat:2 }}</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="metric-card">
+          <div class="metric-label">Net profit</div>
+          <div class="metric-value mono">Rs. {{ monthly_net_profit|floatformat:2 }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="page-title" style="font-size:15px;">Pending payments ({{ pending_payment_count }})</div>
+    <table class="table table-phoenix">
+      <thead><tr><th>Customer</th><th>Product</th><th>Amount</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for income in pending_payments %}
+        <tr><td>{{ income.customer_name }}</td><td>{{ income.product.name }}</td><td class="mono">Rs. {{ income.total_amount }}</td><td><span class="badge-status">{{ income.get_payment_status_display }}</span></td></tr>
+        {% empty %}
+        <tr><td colspan="4">No pending payments.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  {% if role == "Supervisor" %}
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="metric-card">
+          <div class="metric-label">Present today</div>
+          <div class="metric-value">{{ attendance_present_count }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="page-title" style="font-size:15px;">Today's production batches</div>
+    <table class="table table-phoenix">
+      <thead><tr><th>Batch</th><th>Product</th><th>Quantity</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for b in todays_batches %}
+        <tr><td class="mono">{{ b.batch_number }}</td><td>{{ b.product.name }}</td><td>{{ b.quantity_produced }}</td><td><span class="badge-status">{{ b.get_status_display }}</span></td></tr>
+        {% empty %}
+        <tr><td colspan="4">No production batches today.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+{% endblock %}

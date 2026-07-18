@@ -1,0 +1,53 @@
+"""
+accounts/models.py
+
+Custom User model for sweets_erp. Every other app's audit fields
+(created_by, approved_by, etc.) will FK into this model, so it must
+exist and be migrated first.
+"""
+
+from django.contrib.auth.models import AbstractUser
+from django.contrib.auth.models import Group
+from django.db import models
+
+
+class User(AbstractUser):
+    """
+    Custom user model extending Django's AbstractUser with a `role` field
+    used for role-based permission checks throughout the ERP.
+    """
+
+    class Role(models.TextChoices):
+        ADMIN = "ADMIN", "Admin"
+        HR = "HR", "HR"
+        INVENTORY = "INVENTORY", "Inventory/Warehouse"
+        FINANCE = "FINANCE", "Finance/Accounts"
+        SUPERVISOR = "SUPERVISOR", "Factory Supervisor"
+
+    role = models.CharField(
+        max_length=20,
+        choices=Role.choices,
+        help_text="Determines which modules and actions this user can access.",
+    )
+    phone_number = models.CharField(max_length=20, blank=True)
+
+    def __str__(self) -> str:
+        return f"{self.get_full_name() or self.username} ({self.get_role_display()})"
+
+    @property
+    def is_admin_role(self) -> bool:
+        """Convenience check used in views/templates for admin-gated actions."""
+        return self.role == self.Role.ADMIN
+
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        role_to_group = {
+            self.Role.ADMIN: "Admin",
+            self.Role.HR: "HR",
+            self.Role.INVENTORY: "Inventory",
+            self.Role.FINANCE: "Finance",
+            self.Role.SUPERVISOR: "Supervisor",
+        }
+        self.groups.clear()
+        group, _ = Group.objects.get_or_create(name=role_to_group[self.role])
+        self.groups.add(group)

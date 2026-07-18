@@ -1,0 +1,153 @@
+/* phoenix-theme.css — Phoenix ERP brand theme: Royal Blue + Yellow */
+
+:root {
+  --ph-navy: #0F244D;
+  --ph-blue: #1D3F91;
+  --ph-blue-hover: #2E5EAA;
+  --ph-yellow: #F5B800;
+  --ph-amber-soft: #FFE49C;
+  --ph-bg: #F6F8FB;
+  --ph-text: #1F2530;
+  --ph-muted: #6B7280;
+  --ph-border: #E1E6EF;
+}
+
+body {
+  background: var(--ph-bg);
+  color: var(--ph-text);
+  font-family: 'Inter', sans-serif;
+}
+
+h1, h2, h3, .navbar-brand, .card-header {
+  font-family: 'Sora', sans-serif;
+  font-weight: 600;
+}
+
+.mono, .employee-id, .payslip-figure {
+  font-family: 'IBM Plex Mono', monospace;
+}
+
+/* Navbar */
+.navbar-phoenix {
+  background: var(--ph-blue);
+  height: 56px;
+}
+.navbar-phoenix .navbar-brand {
+  color: #fff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 17px;
+}
+.navbar-phoenix .role-badge {
+  background: var(--ph-amber-soft);
+  color: #412402;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: 20px;
+}
+
+/* Sidebar */
+.sidebar-phoenix {
+  background: var(--ph-navy);
+  min-height: calc(100vh - 56px);
+  padding: 16px 0;
+}
+.sidebar-phoenix .nav-section-label {
+  padding: 8px 20px;
+  font-size: 11px;
+  color: #8FA6CE;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+.sidebar-phoenix .nav-link {
+  padding: 10px 20px;
+  color: #C7D3E8;
+  font-size: 14px;
+  border-left: 3px solid transparent;
+  text-decoration: none;
+  display: block;
+}
+.sidebar-phoenix .nav-link:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.04);
+}
+.sidebar-phoenix .nav-link.active {
+  border-left-color: var(--ph-yellow);
+  color: var(--ph-yellow);
+  background: rgba(245, 184, 0, 0.08);
+  font-weight: 500;
+}
+
+/* Page title underline — the one signature accent, used once per page */
+.page-title {
+  font-family: 'Sora', sans-serif;
+  font-weight: 600;
+  font-size: 18px;
+  margin-bottom: 2px;
+}
+.page-title-accent {
+  width: 48px;
+  height: 3px;
+  background: linear-gradient(90deg, var(--ph-yellow), var(--ph-amber-soft));
+  margin-bottom: 16px;
+}
+
+/* Metric cards */
+.metric-card {
+  background: #fff;
+  border-radius: 8px;
+  padding: 12px 14px;
+  border: 0.5px solid var(--ph-border);
+}
+.metric-card .metric-label {
+  font-size: 12px;
+  color: var(--ph-muted);
+}
+.metric-card .metric-value {
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--ph-blue);
+}
+.metric-card .metric-value.accent {
+  color: var(--ph-yellow);
+}
+
+/* Buttons */
+.btn-phoenix-primary {
+  background: var(--ph-blue);
+  border-color: var(--ph-blue);
+  color: #fff;
+}
+.btn-phoenix-primary:hover {
+  background: var(--ph-blue-hover);
+  border-color: var(--ph-blue-hover);
+}
+.btn-phoenix-accent {
+  background: var(--ph-yellow);
+  border-color: var(--ph-yellow);
+  color: #412402;
+  font-weight: 500;
+}
+
+/* Status badges */
+.badge-status {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--ph-amber-soft);
+  color: #412402;
+}
+
+/* Tables */
+.table-phoenix thead th {
+  font-size: 12px;
+  color: var(--ph-muted);
+  border-bottom: 0.5px solid var(--ph-border);
+  font-weight: 500;
+}
+.table-phoenix td {
+  font-size: 13px;
+  vertical-align: middle;
+}
