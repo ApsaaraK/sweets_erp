@@ -1,0 +1,26 @@
+<!-- templates/delivery/tracker.html — the page a driver keeps open on their phone -->
+{% extends "base.html" %}
+{% block content %}
+<div class="page-title">Trip Tracker — Active</div>
+<p id="status">Waiting for GPS...</p>
+<script>
+function sendLocation(position) {
+    fetch("{% url 'delivery:log_location' %}", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": "{{ csrf_token }}",
+        },
+        body: JSON.stringify({
+            latitude: position.coords.latitude,
+            longitude: position.coords.longitude,
+            speed_kmh: position.coords.speed ? (position.coords.speed * 3.6).toFixed(1) : null,
+        }),
+    }).then(() => {
+        document.getElementById("status").innerText = "Last update: " + new Date().toLocaleTimeString();
+    });
+}
+navigator.geolocation.watchPosition(sendLocation, console.error, { enableHighAccuracy: true });
+setInterval(() => navigator.geolocation.getCurrentPosition(sendLocation), 120000); // every 2 minutes
+</script>
+{% endblock %}
