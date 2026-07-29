@@ -73,6 +73,11 @@ class RawMaterial(models.Model):
         max_digits=10, decimal_places=3,
         help_text="Latest purchase price per unit — updated when a PurchaseOrderItem is received.",
     )
+    # Add to RawMaterial, right after unit_cost:
+    barcode = models.CharField(
+    max_length=64, unique=True, null=True, blank=True,
+    help_text="Scanned or printed barcode/SKU for this raw material. Optional — not all materials need one.",
+    )
     supplier = models.ForeignKey(
         Supplier, on_delete=models.SET_NULL, null=True, blank=True, related_name="raw_materials",
         help_text="Primary/preferred supplier for this material.",
@@ -297,6 +302,12 @@ class Product(models.Model):
 
     name = models.CharField(max_length=150)
     sku = models.CharField(max_length=30, unique=True, verbose_name="SKU")
+    # Add to Product, right after sku (a barcode is often different from your internal SKU
+# — SKU is your own code, barcode is what a scanner reads off a physical label):
+    barcode = models.CharField(
+    max_length=64, unique=True, null=True, blank=True,
+    help_text="Scanned or printed barcode for this product. Optional.",
+    )
     category = models.CharField(max_length=100)
     unit_of_measure = models.CharField(max_length=10, choices=Unit.choices)
     packing_size = models.CharField(max_length=50, help_text="e.g. '250g pack', '1kg box'")

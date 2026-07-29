@@ -130,3 +130,10 @@ class DispatchOrderAdmin(admin.ModelAdmin):
     list_filter = ("status", "warehouse", "dispatch_date")
     search_fields = ("customer_name",)
     inlines = [DispatchOrderItemInline]
+
+    # In RawMaterialAdmin, add "barcode" to search_fields and list_display:
+search_fields = ("name", "barcode")
+list_display = (..., "barcode")  # add alongside existing fields
+
+# In ProductAdmin, same:
+search_fields = ("name", "sku", "barcode")

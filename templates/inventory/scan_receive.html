@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Scan Receive - Phoenix{% endblock %}
+{% block content %}
+  <div class="page-title">Scan to receive stock</div>
+  <div class="page-title-accent"></div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="badge-status mb-3">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <form method="post" style="max-width: 360px;">
+    {% csrf_token %}
+    <div class="mb-3">
+      <label class="form-label">Barcode</label>
+      <input type="text" name="barcode" class="form-control" autofocus autocomplete="off" required>
+    </div>
+    <div class="mb-3">
+      <label class="form-label">Quantity received</label>
+      <input type="number" step="0.01" name="quantity" class="form-control" required>
+    </div>
+    <button type="submit" class="btn btn-phoenix-primary">Record receipt</button>
+  </form>
+{% endblock %}

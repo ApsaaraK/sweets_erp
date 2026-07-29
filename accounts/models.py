@@ -1,11 +1,9 @@
 """
 accounts/models.py
-
 Custom User model for sweets_erp. Every other app's audit fields
 (created_by, approved_by, etc.) will FK into this model, so it must
 exist and be migrated first.
 """
-
 from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.models import Group
 from django.db import models
@@ -27,6 +25,7 @@ class User(AbstractUser):
     role = models.CharField(
         max_length=20,
         choices=Role.choices,
+        default=Role.SUPERVISOR,
         help_text="Determines which modules and actions this user can access.",
     )
     phone_number = models.CharField(max_length=20, blank=True)
@@ -48,6 +47,8 @@ class User(AbstractUser):
             self.Role.FINANCE: "Finance",
             self.Role.SUPERVISOR: "Supervisor",
         }
+        group_name = role_to_group.get(self.role)
         self.groups.clear()
-        group, _ = Group.objects.get_or_create(name=role_to_group[self.role])
-        self.groups.add(group)
+        if group_name:
+            group, _ = Group.objects.get_or_create(name=group_name)
+            self.groups.add(group)

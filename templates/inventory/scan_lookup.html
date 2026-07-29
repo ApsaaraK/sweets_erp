@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}Barcode Lookup - Phoenix{% endblock %}
+{% block content %}
+  <div class="page-title">Scan lookup</div>
+  <div class="page-title-accent"></div>
+
+  {% if messages %}
+    {% for message in messages %}
+      <div class="badge-status mb-3">{{ message }}</div>
+    {% endfor %}
+  {% endif %}
+
+  <form method="get" class="mb-4">
+    <input
+      type="text"
+      name="barcode"
+      class="form-control"
+      style="max-width: 320px;"
+      placeholder="Scan or type barcode..."
+      autofocus
+      autocomplete="off"
+      value=""
+    >
+  </form>
+
+  {% if result %}
+    <div class="metric-card" style="max-width: 400px;">
+      {% if result.type == "raw_material" %}
+        <div class="metric-label">Raw Material</div>
+        <div class="metric-value">{{ result.object.name }}</div>
+        <p class="mono">Stock: {{ result.object.current_stock_quantity }} {{ result.object.get_unit_of_measure_display }}</p>
+        <p>Reorder level: {{ result.object.reorder_level }}</p>
+      {% else %}
+        <div class="metric-label">Product</div>
+        <div class="metric-value">{{ result.object.name }} ({{ result.object.sku }})</div>
+        <p>{{ result.object.packing_size }} — Rs. {{ result.object.selling_price }}</p>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <script>
+    // Auto-submit the form the instant the scanner finishes typing —
+    // scanners send an Enter keystroke automatically after the code,
+    // so a plain form submit-on-Enter (the browser default) already
+    // works with no extra JS. This just keeps focus on the input after
+    // each lookup so the next scan doesn't need a manual click.
+    document.querySelector('input[name="barcode"]').focus();
+  </script>
+{% endblock %}
