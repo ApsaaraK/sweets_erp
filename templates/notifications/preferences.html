@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-title">Notification Preferences</div>
+<div class="page-title-accent"></div>
+<form method="post">
+  {% csrf_token %}
+  {% for row in rows %}
+  <div class="form-check mb-2">
+    <input type="checkbox" name="pref_{{ row.category }}" class="form-check-input" {% if row.enabled %}checked{% endif %}>
+    <label class="form-check-label">{{ row.label }}</label>
+  </div>
+  {% endfor %}
+  <button type="submit" class="btn btn-phoenix-primary">Save</button>
+</form>
+{% endblock %}

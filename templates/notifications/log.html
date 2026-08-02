@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-title">Notification Log</div>
+<div class="page-title-accent"></div>
+<form method="get" class="mb-3 d-flex gap-2">
+  <select name="category" class="form-select" style="width:auto;">
+    <option value="">All categories</option>
+    {% for val, label in categories %}<option value="{{ val }}">{{ label }}</option>{% endfor %}
+  </select>
+  <select name="read" class="form-select" style="width:auto;">
+    <option value="">All</option><option value="unread">Unread</option><option value="read">Read</option>
+  </select>
+  <button class="btn btn-phoenix-primary">Filter</button>
+</form>
+<table class="table table-phoenix">
+  <thead><tr><th>Title</th><th>Category</th><th>Severity</th><th>Date</th><th>Read</th></tr></thead>
+  <tbody>
+    {% for n in notifications %}
+    <tr><td>{{ n.title }}</td><td>{{ n.get_category_display }}</td><td>{{ n.get_severity_display }}</td><td class="mono">{{ n.created_at }}</td><td>{{ n.is_read|yesno:"Yes,No" }}</td></tr>
+    {% empty %}<tr><td colspan="5">No notifications.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

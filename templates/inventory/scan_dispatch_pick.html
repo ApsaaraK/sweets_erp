@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Pick & Dispatch - {{ order.order_number }}{% endblock %}
+{% block content %}
+  <div class="page-title">Warehouse picking — {{ order.order_number }}</div>
+  <div class="page-title-accent"></div>
+  {% if messages %}{% for m in messages %}<div class="badge-status mb-3">{{ m }}</div>{% endfor %}{% endif %}
+  <p>Product: <strong>{{ order.product.name }}</strong> — Quantity: {{ order.quantity }} — Destination: {{ order.destination }}</p>
+  <input type="text" id="scan-input" class="form-control mb-3" style="max-width:320px;" placeholder="Scan finished good barcode to pick..." autocomplete="off">
+  <form method="post" id="pick-form" style="max-width:360px;">
+    {% csrf_token %}
+    <input type="hidden" name="product_id" id="product_id">
+    <div class="mb-3"><strong id="scanned-name">No item scanned yet</strong></div>
+    <button type="submit" class="btn btn-phoenix-primary" id="submit-btn" disabled>Confirm dispatch</button>
+  </form>
+  <script>
+    initScanInput({
+      inputId: "scan-input",
+      lookupUrl: "{% url 'inventory:scan_lookup_json' %}",
+      onResult: (data) => {
+        if (data.type !== "product") { alert("Scanned item is not a finished good."); return; }
+        document.getElementById("product_id").value = data.id;
+        document.getElementById("scanned-name").innerText = data.name + " (" + data.sku + ")";
+        document.getElementById("submit-btn").disabled = false;
+      },
+      onError: (msg) => alert(msg),
+    });
+  </script>
+{% endblock %}

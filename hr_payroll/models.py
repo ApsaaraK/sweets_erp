@@ -534,3 +534,16 @@ def run_bulk_payroll(month, year, run_by=None):
             errors.append((employee, str(e)))
 
     return batch, errors
+
+# hr_payroll/models.py — add save() to Leave
+
+def save(self, *args, **kwargs):
+    is_new = self.pk is None
+    super().save(*args, **kwargs)
+    if is_new and self.status == self.Status.PENDING:
+        from notifications.services import create_notification
+        create_notification(
+            category="LEAVE_PENDING", title=f"Leave request: {self.employee.full_name}",
+            message=f"{self.employee.full_name} requested {self.get_leave_type_display()} leave, {self.start_date} to {self.end_date}.",
+            source_object=self, severity="INFO",
+        )

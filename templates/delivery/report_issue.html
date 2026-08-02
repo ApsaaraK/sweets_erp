@@ -1,0 +1,30 @@
+<!-- templates/delivery/report_issue.html -->
+{% extends "base.html" %}
+{% block content %}
+<div class="page-title">Report Vehicle Issue</div>
+<div class="page-title-accent"></div>
+{% if messages %}{% for m in messages %}<div class="badge-status mb-3">{{ m }}</div>{% endfor %}{% endif %}
+<form method="post" style="max-width:400px;">
+  {% csrf_token %}
+  <div class="mb-3">
+    <label class="form-label">Vehicle</label>
+    <select name="vehicle_id" class="form-select">
+      {% for v in vehicles %}<option value="{{ v.id }}">{{ v.registration_number }}</option>{% endfor %}
+    </select>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Issue type</label>
+    <select name="issue_type" class="form-select">
+      <option value="BREAKDOWN">Breakdown</option>
+      <option value="ACCIDENT">Accident</option>
+      <option value="MECHANICAL">Mechanical Issue</option>
+      <option value="OTHER">Other</option>
+    </select>
+  </div>
+  <div class="mb-3">
+    <label class="form-label">Description</label>
+    <textarea name="description" class="form-control" rows="3"></textarea>
+  </div>
+  <button type="submit" class="btn btn-phoenix-primary">Submit</button>
+</form>
+{% endblock %}

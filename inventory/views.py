@@ -86,3 +86,4 @@ def scan_dispatch_pick(request, dispatch_order_id):
         return redirect("inventory:scan_dispatch_pick", dispatch_order_id=dispatch_order_id)
 
     return render(request, "inventory/scan_dispatch_pick.html", {"order": order})
+

@@ -18,4 +18,5 @@ urlpatterns = [
     path("finance/", include("finance.urls")),
     path("delivery/", include("delivery.urls")),
     path("", include("dashboard.urls")),
+    path("notifications/", include("notifications.urls")),
 ]

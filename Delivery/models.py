@@ -5,11 +5,14 @@ Fleet, drivers, delivery trips, and location tracking for sweets_erp —
 links to inventory.DispatchOrder and hr_payroll.Employee.
 """
 
+from django.conf import settings
 from django.core.exceptions import ValidationError
-from django.db import models
+from django.db import models, transaction
 
 from hr_payroll.models import Employee
 from inventory.models import DispatchOrder
+from inventory.models import Product, Warehouse, dispatch_stock
+from finance.models import ChartOfAccounts, Income
 
 
 class Vehicle(models.Model):
@@ -156,8 +159,7 @@ class DeliveryTripItem(models.Model):
 class VehicleLocationLog(models.Model):
     """
     Periodic GPS pings. Immutable — one row per location update, never
-    edited. See mark_delivered() and the API view below for how this
-    gets populated via the mobile-web-ping approach.
+    edited.
     """
 
     vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="location_logs")
@@ -175,7 +177,6 @@ class VehicleLocationLog(models.Model):
     def __str__(self):
         return f"{self.vehicle.registration_number} @ ({self.latitude}, {self.longitude}) — {self.timestamp}"
 
-    # delivery/models.py — update mark_delivered()
 
 class FuelLog(models.Model):
     """A fuel purchase/fill-up record for a vehicle."""
@@ -232,14 +233,8 @@ def mark_delivered(trip_item: DeliveryTripItem, delivered_at=None):
     linked DispatchOrder's status.
 
     Built as an explicit service function, not a post_save signal —
-    reasoning: this transition should only ever happen through one
-    deliberate action (a driver/dispatcher marking a delivery complete),
-    not as a side effect of any DeliveryTripItem save. A signal would
-    fire on every save of this model (e.g. editing the delivery_address
-    typo later) and require extra guard logic to detect "did status
-    JUST change to Delivered" — a plain function makes that intent
-    explicit at the call site instead of hidden in a signal handler
-    that isn't obviously connected when reading DeliveryTripItem alone.
+    this transition should only ever happen through one deliberate
+    action, not as a side effect of any DeliveryTripItem save.
     """
     from django.utils import timezone
 
@@ -248,10 +243,8 @@ def mark_delivered(trip_item: DeliveryTripItem, delivered_at=None):
     trip_item.save(update_fields=["delivery_status", "delivered_at"])
 
     dispatch_order = trip_item.dispatch_order
-    if dispatch_order.status != DispatchOrder.Status.DISPATCHED:
-        # DispatchOrder.Status doesn't currently have a DELIVERED value —
-        # see assumption below about whether to add one.
-        pass
+    dispatch_order.status = DispatchOrder.Status.DELIVERED
+    dispatch_order.save(update_fields=["status"])
 
     return trip_item
 
@@ -261,8 +254,7 @@ def mark_delivered(trip_item: DeliveryTripItem, delivered_at=None):
 def vehicle_running_cost_for_month(vehicle: Vehicle, month: int, year: int) -> dict:
     """
     Returns {fuel_cost, maintenance_cost, total_cost} for a vehicle in
-    a given month/year — the number that should flow into Finance as
-    a Transport expense (see integration note below).
+    a given month/year.
     """
     from django.db.models import Sum
 
@@ -290,3 +282,147 @@ def fleet_running_cost_for_month(month: int, year: int) -> list:
         vehicle_running_cost_for_month(vehicle, month, year)
         for vehicle in Vehicle.objects.filter(status=Vehicle.Status.ACTIVE)
     ]
+
+
+class IssueReport(models.Model):
+    """A driver/supervisor-submitted vehicle issue."""
+
+    class IssueType(models.TextChoices):
+        BREAKDOWN = "BREAKDOWN", "Breakdown"
+        ACCIDENT = "ACCIDENT", "Accident"
+        MECHANICAL = "MECHANICAL", "Mechanical Issue"
+        OTHER = "OTHER", "Other"
+
+    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="issue_reports")
+    issue_type = models.CharField(max_length=20, choices=IssueType.choices)
+    description = models.TextField()
+    reported_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True)
+    reported_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-reported_at"]
+
+    def __str__(self):
+        return f"{self.vehicle.registration_number} — {self.get_issue_type_display()} ({self.reported_at})"
+
+    def save(self, *args, **kwargs):
+        is_new = self.pk is None
+        super().save(*args, **kwargs)
+        if is_new and self.issue_type == self.IssueType.BREAKDOWN:
+            from notifications.services import create_notification
+            create_notification(
+                category="VEHICLE_BREAKDOWN", title=f"Breakdown: {self.vehicle.registration_number}",
+                message=self.description[:200], source_object=self.vehicle, severity="CRITICAL",
+            )
+class VanCustomer(models.Model):
+    """Lightweight quick-add customer for on-the-spot van sales."""
+
+    name = models.CharField(max_length=150)
+    phone = models.CharField(max_length=20, blank=True)
+    address = models.CharField(max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self):
+        return self.name
+
+
+class VanSaleOrder(models.Model):
+    """One customer visit during a DeliveryTrip — groups one or more product lines."""
+
+    class Status(models.TextChoices):
+        DRAFT = "DRAFT", "Draft"
+        CONFIRMED = "CONFIRMED", "Confirmed"
+        CANCELLED = "CANCELLED", "Cancelled"
+
+    trip = models.ForeignKey(DeliveryTrip, on_delete=models.PROTECT, related_name="van_sales")
+    customer = models.ForeignKey(VanCustomer, on_delete=models.PROTECT, related_name="orders")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="van_sales")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    payment_status = models.CharField(max_length=20, choices=Income.PaymentStatus.choices, default=Income.PaymentStatus.PAID)
+    created_at = models.DateTimeField(auto_now_add=True)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name="van_sales_created")
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def __str__(self):
+        return f"VanSale#{self.pk} — {self.customer.name} ({self.get_status_display()})"
+
+    @property
+    def grand_total(self):
+        return sum(item.line_total for item in self.items.all())
+
+
+class VanSaleOrderItem(models.Model):
+    """One product line on a VanSaleOrder."""
+
+    order = models.ForeignKey(VanSaleOrder, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="van_sale_items")
+    quantity = models.PositiveIntegerField()
+    unit_price = models.DecimalField(max_digits=10, decimal_places=2)
+    dispatch_order = models.ForeignKey(DispatchOrder, on_delete=models.PROTECT, null=True, blank=True, related_name="van_sale_items")
+    income = models.ForeignKey(Income, on_delete=models.PROTECT, null=True, blank=True, related_name="van_sale_items")
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(unit_price__gte=0), name="vansale_item_price_non_negative"),
+        ]
+
+    def __str__(self):
+        return f"{self.product.name} x {self.quantity}"
+
+    @property
+    def line_total(self):
+        return self.quantity * self.unit_price
+
+
+@transaction.atomic
+def confirm_van_sale(order: VanSaleOrder):
+    """
+    Confirms a DRAFT VanSaleOrder: for each line item, creates a
+    DispatchOrder and reuses inventory.dispatch_stock() to deduct
+    FinishedGoodsStock, then creates a linked Income record.
+    """
+    if order.status != VanSaleOrder.Status.DRAFT:
+        raise ValidationError(f"Only DRAFT orders can be confirmed (current: {order.get_status_display()}).")
+
+    items = list(order.items.select_related("product"))
+    if not items:
+        raise ValidationError("Cannot confirm an order with no items.")
+
+    income_account, _ = ChartOfAccounts.objects.get_or_create(
+        account_name="Van/Route Sales", defaults={"account_type": ChartOfAccounts.AccountType.INCOME}
+    )
+
+    for item in items:
+        dispatch = DispatchOrder.objects.create(
+            product=item.product, quantity=item.quantity,
+            destination=order.customer.name, warehouse=order.warehouse,
+            created_by=order.created_by,
+        )
+        dispatch_stock(dispatch)
+
+        income = Income.objects.create(
+            account=income_account, customer_name=order.customer.name,
+            product=item.product, quantity=item.quantity, unit_price=item.unit_price,
+            date=order.created_at.date(), payment_status=order.payment_status,
+            dispatch_order=dispatch,
+        )
+
+        item.dispatch_order = dispatch
+        item.income = income
+        item.save(update_fields=["dispatch_order", "income"])
+
+    order.status = VanSaleOrder.Status.CONFIRMED
+    order.save(update_fields=["status"])
+
+    from notifications.services import create_notification
+    create_notification(
+        category="ORDER_PLACED", title=f"New order: {order.customer.name}",
+        message=f"Order #{order.id} for Rs. {order.grand_total} — {order.items.count()} item(s), trip: {order.trip.route_area}.",
+        source_object=order, severity="INFO",
+    )
+
+    return order
