@@ -1,6 +1,7 @@
 """
 sweets_erp/urls.py
 """
+
 from django.contrib import admin
 from django.urls import include, path
 
@@ -15,6 +16,6 @@ urlpatterns = [
     path("hr_payroll/", include("hr_payroll.urls")),
     path("inventory/", include("inventory.urls")),
     path("finance/", include("finance.urls")),
-    path("", include("dashboard.urls")),
     path("delivery/", include("delivery.urls")),
+    path("", include("dashboard.urls")),
 ]

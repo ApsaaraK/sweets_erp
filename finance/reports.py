@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from django.db.models import Sum
 
-from inventory.models import DispatchOrderItem, ProductionBatch
+from inventory.models import DispatchOrder, ProductionBatch
 
 from .models import Expense, Income
 
@@ -53,7 +53,7 @@ def cogs_report(month: int, year: int) -> list:
     total_cogs, gross_margin.
     """
     dispatch_items = (
-        DispatchOrderItem.objects
+        DispatchOrder.objects
         .filter(dispatch_order__dispatch_date__month=month, dispatch_order__dispatch_date__year=year,
                 dispatch_order__status="DISPATCHED")
         .select_related("product", "dispatch_order")

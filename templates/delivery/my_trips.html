@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}My Trips - Phoenix{% endblock %}
+{% block content %}
+  <div class="page-title">My Trips</div>
+  <div class="page-title-accent"></div>
+  <table class="table table-phoenix">
+    <thead><tr><th>Date</th><th>Vehicle</th><th>Route</th><th>Status</th></tr></thead>
+    <tbody>
+      {% for trip in trips %}
+      <tr>
+        <td class="mono">{{ trip.trip_date }}</td>
+        <td class="mono">{{ trip.vehicle.registration_number }}</td>
+        <td>{{ trip.route_area }}</td>
+        <td><span class="badge-status">{{ trip.get_status_display }}</span></td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="4">No trips found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

@@ -175,6 +175,7 @@ class VehicleLocationLog(models.Model):
     def __str__(self):
         return f"{self.vehicle.registration_number} @ ({self.latitude}, {self.longitude}) — {self.timestamp}"
 
+    # delivery/models.py — update mark_delivered()
 
 class FuelLog(models.Model):
     """A fuel purchase/fill-up record for a vehicle."""

@@ -17,6 +17,7 @@
       </svg>
       Phoenix
     </a>
+    
     {% if request.user.is_authenticated %}
 <span class="role-badge">{{ request.user.get_role_display }} - {{ request.user.get_full_name|default:request.user.username }}</span>
     {% endif %}
@@ -24,11 +25,12 @@
 
   <div class="d-flex">
     <div class="sidebar-phoenix" style="width: 190px;">
-      <div class="nav-section-label">Modules</div>
-<a class="nav-link {% if request.path == '/' %}active{% endif %}" href="/">Dashboard</a>
-<a class="nav-link {% if '/hr_payroll/' in request.path %}active{% endif %}" href="{% url 'hr_payroll:payroll_report' %}">HR &amp; Payroll</a>
-<a class="nav-link {% if '/admin/inventory/' in request.path %}active{% endif %}" href="/admin/inventory/">Inventory</a>
-<a class="nav-link {% if '/admin/finance/' in request.path %}active{% endif %}" href="/admin/finance/">Finance</a>
+  <div class="nav-section-label">Modules</div>
+  <a class="nav-link {% if request.path == '/' %}active{% endif %}" href="/">Dashboard</a>
+  <a class="nav-link {% if '/hr_payroll/' in request.path %}active{% endif %}" href="{% url 'hr_payroll:payroll_report' %}">HR &amp; Payroll</a>
+  <a class="nav-link {% if '/admin/inventory/' in request.path %}active{% endif %}" href="/admin/inventory/">Inventory</a>
+  <a class="nav-link {% if '/admin/finance/' in request.path %}active{% endif %}" href="/admin/finance/">Finance</a>
+  <a class="nav-link {% if '/delivery/' in request.path %}active{% endif %}" href="{% url 'delivery:my_trips' %}">Delivery</a>
 </div>
     <div class="flex-grow-1 p-4">
       {% block content %}{% endblock %}

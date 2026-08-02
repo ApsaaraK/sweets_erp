@@ -1,0 +1,306 @@
+1:"""
+2:delivery/models.py
+3:
+4:Fleet, drivers, delivery trips, and location tracking for sweets_erp —
+5:links to inventory.DispatchOrder and hr_payroll.Employee.
+6:"""
+7:
+8:from django.core.exceptions import ValidationError
+9:from django.db import models
+10:
+11:from hr_payroll.models import Employee
+12:from inventory.models import DispatchOrder
+13:
+14:
+15:class Vehicle(models.Model):
+16:    """A delivery vehicle in the company fleet."""
+17:
+18:    class VehicleType(models.TextChoices):
+19:        VAN = "VAN", "Van"
+20:        TRUCK = "TRUCK", "Truck"
+21:        THREE_WHEELER = "THREE_WHEELER", "Three-wheeler"
+22:        MOTORCYCLE = "MOTORCYCLE", "Motorcycle"
+23:
+24:    class FuelType(models.TextChoices):
+25:        PETROL = "PETROL", "Petrol"
+26:        DIESEL = "DIESEL", "Diesel"
+27:        ELECTRIC = "ELECTRIC", "Electric"
+28:        HYBRID = "HYBRID", "Hybrid"
+29:
+30:    class Status(models.TextChoices):
+31:        ACTIVE = "ACTIVE", "Active"
+32:        MAINTENANCE = "MAINTENANCE", "Under-Maintenance"
+33:        INACTIVE = "INACTIVE", "Inactive"
+34:
+35:    registration_number = models.CharField(max_length=20, unique=True)
+36:    vehicle_type = models.CharField(max_length=20, choices=VehicleType.choices)
+37:    capacity_kg = models.DecimalField(max_digits=8, decimal_places=2)
+38:    fuel_type = models.CharField(max_length=20, choices=FuelType.choices)
+39:    insurance_expiry_date = models.DateField()
+40:    last_service_date = models.DateField(null=True, blank=True)
+41:    next_service_due = models.DateField(null=True, blank=True)
+42:    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE)
+43:
+44:    class Meta:
+45:        ordering = ["registration_number"]
+46:        constraints = [
+47:            models.CheckConstraint(condition=models.Q(capacity_kg__gt=0), name="vehicle_capacity_positive"),
+48:        ]
+49:
+50:    def __str__(self):
+51:        return f"{self.registration_number} ({self.get_vehicle_type_display()})"
+52:
+53:    @property
+54:    def is_insurance_expired(self):
+55:        from datetime import date
+56:        return self.insurance_expiry_date < date.today()
+57:
+58:
+59:class Driver(models.Model):
+60:    """
+61:    A driver — always an existing Employee, not a separate person type.
+62:    One employee can have at most one Driver record (OneToOne).
+63:    """
+64:
+65:    employee = models.OneToOneField(Employee, on_delete=models.CASCADE, related_name="driver_profile")
+66:    license_number = models.CharField(max_length=30, unique=True)
+67:    license_expiry_date = models.DateField()
+68:    assigned_vehicle = models.ForeignKey(
+69:        Vehicle, on_delete=models.SET_NULL, null=True, blank=True, related_name="assigned_drivers",
+70:        help_text="Optional default vehicle. A driver can still be scheduled on a different vehicle for a specific trip.",
+71:    )
+72:
+73:    class Meta:
+74:        ordering = ["employee__full_name"]
+75:
+76:    def __str__(self):
+77:        return f"{self.employee.full_name} — {self.license_number}"
+78:
+79:    @property
+80:    def is_license_expired(self):
+81:        from datetime import date
+82:        return self.license_expiry_date < date.today()
+83:
+84:
+85:class DeliveryTrip(models.Model):
+86:    """One vehicle+driver's delivery run for a day, carrying one or more dispatch orders."""
+87:
+88:    class Status(models.TextChoices):
+89:        SCHEDULED = "SCHEDULED", "Scheduled"
+90:        IN_TRANSIT = "IN_TRANSIT", "In-Transit"
+91:        COMPLETED = "COMPLETED", "Completed"
+92:        CANCELLED = "CANCELLED", "Cancelled"
+93:
+94:    vehicle = models.ForeignKey(Vehicle, on_delete=models.PROTECT, related_name="trips")
+95:    driver = models.ForeignKey(Driver, on_delete=models.PROTECT, related_name="trips")
+96:    trip_date = models.DateField()
+97:    route_area = models.CharField(max_length=255, help_text="e.g. 'Colombo North — Kelaniya, Wattala, Ja-Ela'")
+98:    status = models.CharField(max_length=20, choices=Status.choices, default=Status.SCHEDULED)
+99:    start_time = models.DateTimeField(null=True, blank=True)
+100:    end_time = models.DateTimeField(null=True, blank=True)
+101:    start_odometer_km = models.PositiveIntegerField(null=True, blank=True)
+102:    end_odometer_km = models.PositiveIntegerField(null=True, blank=True)
+103:
+104:    class Meta:
+105:        ordering = ["-trip_date"]
+106:        constraints = [
+107:            models.CheckConstraint(
+108:                condition=models.Q(end_odometer_km__isnull=True) | models.Q(start_odometer_km__isnull=True) | models.Q(end_odometer_km__gte=models.F("start_odometer_km")),
+109:                name="trip_end_odometer_not_less_than_start",
+110:            ),
+111:        ]
+112:
+113:    def __str__(self):
+114:        return f"Trip {self.pk} — {self.vehicle.registration_number} ({self.trip_date})"
+115:
+116:    def clean(self):
+117:        if self.end_time and self.start_time and self.end_time < self.start_time:
+118:            raise ValidationError("End time cannot be before start time.")
+119:
+120:    @property
+121:    def distance_km(self):
+122:        if self.start_odometer_km is not None and self.end_odometer_km is not None:
+123:            return self.end_odometer_km - self.start_odometer_km
+124:        return None
+125:
+126:
+127:class DeliveryTripItem(models.Model):
+128:    """
+129:    One dispatch order carried on a trip. A trip can carry several —
+130:    this is the join between DeliveryTrip and inventory.DispatchOrder.
+131:    """
+132:
+133:    class DeliveryStatus(models.TextChoices):
+134:        PENDING = "PENDING", "Pending"
+135:        DELIVERED = "DELIVERED", "Delivered"
+136:        FAILED = "FAILED", "Failed"
+137:        RETURNED = "RETURNED", "Returned"
+138:
+139:    trip = models.ForeignKey(DeliveryTrip, on_delete=models.CASCADE, related_name="items")
+140:    dispatch_order = models.ForeignKey(DispatchOrder, on_delete=models.PROTECT, related_name="delivery_items")
+141:    delivery_status = models.CharField(max_length=20, choices=DeliveryStatus.choices, default=DeliveryStatus.PENDING)
+142:    delivery_address = models.CharField(max_length=255, blank=True)
+143:    customer_contact = models.CharField(max_length=20, blank=True)
+144:    delivered_at = models.DateTimeField(null=True, blank=True)
+145:    notes = models.CharField(max_length=255, blank=True, help_text="e.g. 'no one home', 'damaged in transit'")
+146:
+147:    class Meta:
+148:        constraints = [
+149:            models.UniqueConstraint(fields=["trip", "dispatch_order"], name="unique_dispatch_per_trip"),
+150:        ]
+151:
+152:    def __str__(self):
+153:        return f"{self.dispatch_order} on {self.trip} — {self.get_delivery_status_display()}"
+154:
+155:
+156:class VehicleLocationLog(models.Model):
+157:    """
+158:    Periodic GPS pings. Immutable — one row per location update, never
+159:    edited. See mark_delivered() and the API view below for how this
+160:    gets populated via the mobile-web-ping approach.
+161:    """
+162:
+163:    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="location_logs")
+164:    latitude = models.DecimalField(max_digits=9, decimal_places=6)
+165:    longitude = models.DecimalField(max_digits=9, decimal_places=6)
+166:    timestamp = models.DateTimeField(auto_now_add=True)
+167:    speed_kmh = models.DecimalField(max_digits=5, decimal_places=2, null=True, blank=True)
+168:
+169:    class Meta:
+170:        ordering = ["-timestamp"]
+171:        indexes = [
+172:            models.Index(fields=["vehicle", "timestamp"], name="vehiclelog_vehicle_time_idx"),
+173:        ]
+174:
+175:    def __str__(self):
+176:        return f"{self.vehicle.registration_number} @ ({self.latitude}, {self.longitude}) — {self.timestamp}"
+177:
+178:    # delivery/models.py — update mark_delivered()
+179:
+180:def mark_delivered(trip_item, delivered_at=None):
+181:    from django.utils import timezone
+182:    from inventory.models import DispatchOrder
+183:
+184:    trip_item.delivery_status = trip_item.DeliveryStatus.DELIVERED
+185:    trip_item.delivered_at = delivered_at or timezone.now()
+186:    trip_item.save(update_fields=["delivery_status", "delivered_at"])
+187:
+188:    dispatch_order = trip_item.dispatch_order
+189:    dispatch_order.status = DispatchOrder.Status.DELIVERED
+190:    dispatch_order.save(update_fields=["status"])
+191:
+192:    return trip_item
+193:
+194:class FuelLog(models.Model):
+195:    """A fuel purchase/fill-up record for a vehicle."""
+196:
+197:    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="fuel_logs")
+198:    date = models.DateField()
+199:    liters = models.DecimalField(max_digits=8, decimal_places=2)
+200:    cost = models.DecimalField(max_digits=10, decimal_places=2)
+201:    odometer_reading = models.PositiveIntegerField(null=True, blank=True)
+202:
+203:    class Meta:
+204:        ordering = ["-date"]
+205:        constraints = [
+206:            models.CheckConstraint(condition=models.Q(liters__gt=0), name="fuel_liters_positive"),
+207:            models.CheckConstraint(condition=models.Q(cost__gte=0), name="fuel_cost_non_negative"),
+208:        ]
+209:
+210:    def __str__(self):
+211:        return f"{self.vehicle.registration_number} — {self.liters}L on {self.date}"
+212:
+213:
+214:class MaintenanceLog(models.Model):
+215:    """A service/repair record for a vehicle."""
+216:
+217:    vehicle = models.ForeignKey(Vehicle, on_delete=models.CASCADE, related_name="maintenance_logs")
+218:    date = models.DateField()
+219:    description = models.CharField(max_length=255)
+220:    cost = models.DecimalField(max_digits=10, decimal_places=2)
+221:    next_service_due = models.DateField(null=True, blank=True)
+222:
+223:    class Meta:
+224:        ordering = ["-date"]
+225:        constraints = [
+226:            models.CheckConstraint(condition=models.Q(cost__gte=0), name="maintenance_cost_non_negative"),
+227:        ]
+228:
+229:    def __str__(self):
+230:        return f"{self.vehicle.registration_number} — {self.description} ({self.date})"
+231:
+232:    def save(self, *args, **kwargs):
+233:        """When a maintenance record sets next_service_due, propagate it to the Vehicle too."""
+234:        super().save(*args, **kwargs)
+235:        if self.next_service_due:
+236:            self.vehicle.next_service_due = self.next_service_due
+237:            self.vehicle.last_service_date = self.date
+238:            self.vehicle.save(update_fields=["next_service_due", "last_service_date"])
+239:
+240:
+241:# --- Service function: delivery status -> DispatchOrder sync -----------
+242:
+243:def mark_delivered(trip_item: DeliveryTripItem, delivered_at=None):
+244:    """
+245:    Marks a DeliveryTripItem as Delivered and propagates that to the
+246:    linked DispatchOrder's status.
+247:
+248:    Built as an explicit service function, not a post_save signal —
+249:    reasoning: this transition should only ever happen through one
+250:    deliberate action (a driver/dispatcher marking a delivery complete),
+251:    not as a side effect of any DeliveryTripItem save. A signal would
+252:    fire on every save of this model (e.g. editing the delivery_address
+253:    typo later) and require extra guard logic to detect "did status
+254:    JUST change to Delivered" — a plain function makes that intent
+255:    explicit at the call site instead of hidden in a signal handler
+256:    that isn't obviously connected when reading DeliveryTripItem alone.
+257:    """
+258:    from django.utils import timezone
+259:
+260:    trip_item.delivery_status = DeliveryTripItem.DeliveryStatus.DELIVERED
+261:    trip_item.delivered_at = delivered_at or timezone.now()
+262:    trip_item.save(update_fields=["delivery_status", "delivered_at"])
+263:
+264:    dispatch_order = trip_item.dispatch_order
+265:    if dispatch_order.status != DispatchOrder.Status.DISPATCHED:
+266:        # DispatchOrder.Status doesn't currently have a DELIVERED value —
+267:        # see assumption below about whether to add one.
+268:        pass
+269:
+270:    return trip_item
+271:
+272:
+273:# --- Vehicle running cost query -----------------------------------------
+274:
+275:def vehicle_running_cost_for_month(vehicle: Vehicle, month: int, year: int) -> dict:
+276:    """
+277:    Returns {fuel_cost, maintenance_cost, total_cost} for a vehicle in
+278:    a given month/year — the number that should flow into Finance as
+279:    a Transport expense (see integration note below).
+280:    """
+281:    from django.db.models import Sum
+282:
+283:    fuel_cost = FuelLog.objects.filter(
+284:        vehicle=vehicle, date__month=month, date__year=year
+285:    ).aggregate(total=Sum("cost"))["total"] or 0
+286:
+287:    maintenance_cost = MaintenanceLog.objects.filter(
+288:        vehicle=vehicle, date__month=month, date__year=year
+289:    ).aggregate(total=Sum("cost"))["total"] or 0
+290:
+291:    return {
+292:        "vehicle": vehicle,
+293:        "month": month,
+294:        "year": year,
+295:        "fuel_cost": fuel_cost,
+296:        "maintenance_cost": maintenance_cost,
+297:        "total_cost": fuel_cost + maintenance_cost,
+298:    }
+299:
+300:
+301:def fleet_running_cost_for_month(month: int, year: int) -> list:
+302:    """Same as above, but for every active vehicle — for a fleet-wide monthly report."""
+303:    return [
+304:        vehicle_running_cost_for_month(vehicle, month, year)
+305:        for vehicle in Vehicle.objects.filter(status=Vehicle.Status.ACTIVE)
+306:    ]

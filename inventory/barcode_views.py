@@ -6,11 +6,15 @@ focused text input — these views just need a text field to receive that
 input and a lookup/action to run once submitted.
 """
 
+import json
 from decimal import Decimal, InvalidOperation
 
-from django.contrib.auth.decorators import login_required
-from django.shortcuts import redirect, render
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.http import JsonResponse
+from django.shortcuts import redirect, render
+from django.views.decorators.csrf import csrf_protect
+from django.views.decorators.http import require_POST
 
 from .models import Product, RawMaterial, StockMovement
 
@@ -76,3 +80,42 @@ def scan_receive_stock(request):
         return redirect("inventory:scan_receive_stock")
 
     return render(request, "inventory/scan_receive.html")
+
+
+@login_required
+@require_POST
+@csrf_protect
+def scan_lookup_json(request):
+    """
+    JSON lookup endpoint for the reusable scan-input JS pattern
+    (static/js/scan-input.js). Used by the three scan-wired workflow
+    pages: PO receiving, batch confirmation, dispatch picking.
+    Distinct from scan_lookup() above, which renders an HTML page for
+    manual browsing rather than returning JSON for JS to consume.
+    """
+    try:
+        payload = json.loads(request.body)
+    except json.JSONDecodeError:
+        return JsonResponse({"error": "Invalid request body."}, status=400)
+
+    code = (payload.get("barcode") or "").strip()
+    if not code:
+        return JsonResponse({"error": "No barcode provided."}, status=400)
+
+    material = RawMaterial.objects.filter(barcode=code).first()
+    if material:
+        return JsonResponse({
+            "type": "raw_material", "id": material.id, "name": material.name,
+            "unit": material.get_unit_of_measure_display(),
+            "current_stock": str(material.current_stock_quantity),
+            "reorder_level": str(material.reorder_level),
+        })
+
+    product = Product.objects.filter(barcode=code).first()
+    if product:
+        return JsonResponse({
+            "type": "product", "id": product.id, "name": product.name,
+            "sku": product.sku, "unit": product.get_unit_of_measure_display(),
+        })
+
+    return JsonResponse({"error": f"No item found for barcode: {code}"}, status=404)

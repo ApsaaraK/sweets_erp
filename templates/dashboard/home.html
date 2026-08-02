@@ -26,6 +26,12 @@
       </div>
       <div class="col-md-3">
         <div class="metric-card">
+          <div class="metric-label">Active deliveries</div>
+          <div class="metric-value">{{ active_deliveries }}</div>
+        </div>
+      </div>
+      <div class="col-md-3">
+        <div class="metric-card">
           <div class="metric-label">Net profit this month</div>
           <div class="metric-value mono">Rs. {{ monthly_net_profit|floatformat:2 }}</div>
         </div>
@@ -89,6 +95,40 @@
         <tr><td class="mono">{{ b.batch_number }}</td><td>{{ b.product.name }}</td><td>{{ b.quantity_produced }}</td><td><span class="badge-status">{{ b.get_status_display }}</span></td></tr>
         {% empty %}
         <tr><td colspan="4">No production batches today.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% endif %}
+
+  {% if role == "Delivery" %}
+    <div class="row g-3 mb-4">
+      <div class="col-md-4">
+        <div class="metric-card">
+          <div class="metric-label">Today's trips</div>
+          <div class="metric-value">{{ todays_trip_count }}</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="metric-card">
+          <div class="metric-label">Pending deliveries</div>
+          <div class="metric-value accent">{{ pending_deliveries }}</div>
+        </div>
+      </div>
+      <div class="col-md-4">
+        <div class="metric-card">
+          <div class="metric-label">Vehicles due service (7 days)</div>
+          <div class="metric-value accent">{{ vehicles_due_service_count }}</div>
+        </div>
+      </div>
+    </div>
+    <div class="page-title" style="font-size:15px;">Today's trips</div>
+    <table class="table table-phoenix">
+      <thead><tr><th>Vehicle</th><th>Route</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for trip in todays_trips %}
+        <tr><td class="mono">{{ trip.vehicle.registration_number }}</td><td>{{ trip.route_area }}</td><td><span class="badge-status">{{ trip.get_status_display }}</span></td></tr>
+        {% empty %}
+        <tr><td colspan="3">No trips scheduled today.</td></tr>
         {% endfor %}
       </tbody>
     </table>

@@ -1,9 +1,11 @@
 """
 accounts/models.py
+
 Custom User model for sweets_erp. Every other app's audit fields
 (created_by, approved_by, etc.) will FK into this model, so it must
 exist and be migrated first.
 """
+
 from django.contrib.auth.models import AbstractUser
 from django.contrib.auth.models import Group
 from django.db import models
@@ -19,6 +21,7 @@ class User(AbstractUser):
         ADMIN = "ADMIN", "Admin"
         HR = "HR", "HR"
         INVENTORY = "INVENTORY", "Inventory/Warehouse"
+        DELIVERY = "DELIVERY", "Delivery"
         FINANCE = "FINANCE", "Finance/Accounts"
         SUPERVISOR = "SUPERVISOR", "Factory Supervisor"
 
@@ -44,6 +47,7 @@ class User(AbstractUser):
             self.Role.ADMIN: "Admin",
             self.Role.HR: "HR",
             self.Role.INVENTORY: "Inventory",
+            self.Role.DELIVERY: "Delivery",
             self.Role.FINANCE: "Finance",
             self.Role.SUPERVISOR: "Supervisor",
         }

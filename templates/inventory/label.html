@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Label - {{ item_name }}</title>
+  <style>
+    @page { size: 50mm 25mm; margin: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      width: 50mm; height: 25mm; font-family: Arial, sans-serif;
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; padding: 1mm; overflow: hidden;
+    }
+    .item-name {
+      font-size: 7pt; font-weight: bold; text-align: center; line-height: 1.1;
+      max-width: 48mm; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+    }
+    .unit { font-size: 6pt; color: #333; }
+    .barcode-img { width: 44mm; height: auto; margin: 0.5mm 0; }
+    .barcode-value { font-size: 6pt; font-family: monospace; }
+    .batch-info { font-size: 5.5pt; color: #333; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="item-name">{{ item_name }}</div>
+  <div class="unit">{{ unit }}</div>
+  <img class="barcode-img" src="data:image/png;base64,{{ barcode_image_b64 }}" alt="barcode">
+  <div class="barcode-value">{{ barcode_value }}</div>
+  {% if batch_info %}
+    <div class="batch-info">Batch {{ batch_info.batch_number }} — Exp: {{ batch_info.expiry_date }}</div>
+  {% endif %}
+  <button class="no-print" onclick="window.print()" style="margin-top:4px;font-size:8pt;">Print</button>
+  <script>window.onload = () => window.print();</script>
+</body>
+</html>
