@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-title">New Order — {{ trip.route_area }}</div>
+<div class="page-title-accent"></div>
+<form method="post" style="max-width:420px;">
+  {% csrf_token %}
+  <div class="mb-3">
+    <label class="form-label" style="font-size:16px;">Shop / Customer name</label>
+    <input type="text" name="customer_name" class="form-control form-control-lg" required autofocus>
+  </div>
+  <div class="mb-3">
+    <label class="form-label" style="font-size:16px;">Phone</label>
+    <input type="tel" name="customer_phone" class="form-control form-control-lg">
+  </div>
+  <div class="mb-3">
+    <label class="form-label" style="font-size:16px;">Address</label>
+    <input type="text" name="customer_address" class="form-control form-control-lg">
+  </div>
+  <button type="submit" class="btn btn-phoenix-primary btn-lg w-100" style="padding:16px;font-size:18px;">Start Order</button>
+</form>
+{% endblock %}

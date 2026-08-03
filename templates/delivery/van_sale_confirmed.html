@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-title">Order Confirmed</div>
+<div class="page-title-accent"></div>
+<p style="font-size:18px;">{{ order.customer.name }} — Rs. {{ order.grand_total }}</p>
+
+<div class="d-flex flex-column gap-3" style="max-width:320px;">
+  <button id="share-btn" class="btn btn-phoenix-primary btn-lg" style="padding:16px;font-size:18px;display:none;">Share Invoice</button>
+  <a id="download-btn" href="{% url 'delivery:van_sale_invoice_pdf' order.id %}?dl=1" class="btn btn-phoenix-primary btn-lg" style="padding:16px;font-size:18px;">Download PDF</a>
+  <a id="print-btn" href="{% url 'delivery:van_sale_invoice_pdf' order.id %}" target="_blank" class="btn btn-phoenix-accent btn-lg" style="padding:16px;font-size:18px;">Print</a>
+</div>
+
+<script>
+async function checkShareSupport() {
+  if (navigator.canShare) {
+    try {
+      const testFile = new File([""], "test.pdf", { type: "application/pdf" });
+      if (navigator.canShare({ files: [testFile] })) {
+        document.getElementById("share-btn").style.display = "block";
+      }
+    } catch (e) {}
+  }
+}
+checkShareSupport();
+
+document.getElementById("share-btn").addEventListener("click", async () => {
+  try {
+    const response = await fetch("{% url 'delivery:van_sale_invoice_pdf' order.id %}?dl=1");
+    const blob = await response.blob();
+    const file = new File([blob], "invoice-{{ order.id }}.pdf", { type: "application/pdf" });
+    await navigator.share({ files: [file], title: "Invoice", text: "Your invoice from Phoenix" });
+  } catch (err) {
+    alert("Share failed or was cancelled.");
+  }
+});
+</script>
+{% endblock %}

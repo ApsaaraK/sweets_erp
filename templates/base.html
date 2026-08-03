@@ -20,8 +20,20 @@
     </a>
     
     {% if request.user.is_authenticated %}
-<span class="role-badge">{{ request.user.get_role_display }} - {{ request.user.get_full_name|default:request.user.username }}</span>
-    {% endif %}
+<div style="display:flex; align-items:center; gap:16px;">
+  <div class="dropdown" style="position:relative;">
+    <span id="notif-bell" style="cursor:pointer;color:#fff;">🔔 <span id="notif-badge" class="badge-status" style="display:none;"></span></span>
+    <div id="notif-dropdown" style="display:none;position:absolute;right:0;background:#fff;color:#000;width:300px;max-height:400px;overflow-y:auto;box-shadow:0 2px 8px rgba(0,0,0,0.2);border-radius:8px;z-index:1000;">
+      <div id="notif-list" style="padding:8px;"></div>
+      <div style="padding:8px;border-top:1px solid #eee;">
+        <a href="{% url 'notifications:log' %}">View all</a> |
+        <a href="#" onclick="markAllRead(event)">Mark all read</a>
+      </div>
+    </div>
+  </div>
+  <span class="role-badge">{{ request.user.get_role_display }} - {{ request.user.get_full_name|default:request.user.username }}</span>
+</div>
+{% endif %}
   </nav>
 
   <div class="d-flex">
@@ -38,6 +50,7 @@
     </div>
   </div>
 <script src="{% static 'js/scan-input.js' %}"></script>
+
 <div class="dropdown" style="position:relative;">
   <span id="notif-bell" style="cursor:pointer;color:#fff;">🔔 <span id="notif-badge" class="badge-status" style="display:none;"></span></span>
   <div id="notif-dropdown" style="display:none;position:absolute;right:0;background:#fff;color:#000;width:300px;max-height:400px;overflow-y:auto;box-shadow:0 2px 8px rgba(0,0,0,0.2);border-radius:8px;z-index:1000;">
@@ -48,6 +61,7 @@
     </div>
   </div>
 </div>
+<script src="{% static 'js/scan-input.js' %}"></script>
 <script>
 function loadNotifications() {
   fetch("{% url 'notifications:bell_dropdown' %}").then(r => r.json()).then(data => {
@@ -75,6 +89,7 @@ document.getElementById("notif-bell").addEventListener("click", () => {
 });
 loadNotifications();
 setInterval(loadNotifications, 60000);
-</script>  
+</script>
+</body>
 </body>
 </html>

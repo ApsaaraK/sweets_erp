@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-title">Order for {{ order.customer.name }}</div>
+<div class="page-title-accent"></div>
+{% if messages %}{% for m in messages %}<div class="badge-status mb-3">{{ m }}</div>{% endfor %}{% endif %}
+
+<input type="text" id="scan-input" class="form-control form-control-lg mb-3" placeholder="Scan product barcode..." autocomplete="off" style="font-size:18px;padding:14px;">
+
+<div class="mb-3">
+  <label class="form-label" style="font-size:16px;">Or search product</label>
+  <select id="product-select" class="form-select form-select-lg" style="font-size:18px;padding:14px;">
+    <option value="">-- select --</option>
+    {% for p in products %}<option value="{{ p.id }}">{{ p.name }} — Rs. {{ p.selling_price }}</option>{% endfor %}
+  </select>
+  <div class="d-flex gap-2 mt-2">
+    <input type="number" id="quantity-input" class="form-control form-control-lg" value="1" min="1" style="max-width:120px;font-size:18px;">
+    <button id="add-manual-btn" class="btn btn-phoenix-primary btn-lg" style="font-size:18px;padding:12px 24px;">Add</button>
+  </div>
+</div>
+
+<table class="table table-phoenix mb-3">
+  <thead><tr><th>Product</th><th>Qty</th><th>Price</th><th>Total</th><th></th></tr></thead>
+  <tbody>
+    {% for item in items %}
+    <tr style="font-size:16px;">
+      <td>{{ item.product.name }}</td>
+      <td class="mono">{{ item.quantity }}</td>
+      <td class="mono">Rs. {{ item.unit_price }}</td>
+      <td class="mono">Rs. {{ item.line_total }}</td>
+      <td>
+        <form method="post" action="{% url 'delivery:van_sale_remove_item' order.id item.id %}" style="display:inline;">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm" style="color:#A32D2D;">Remove</button>
+        </form>
+      </td>
+    </tr>
+    {% empty %}
+    <tr><td colspan="5">No items added yet.</td></tr>
+    {% endfor %}
+  </tbody>
+</table>
+
+<div class="metric-card mb-3" style="max-width:300px;">
+  <div class="metric-label">Grand total</div>
+  <div class="metric-value mono" style="font-size:28px;">Rs. {{ order.grand_total }}</div>
+</div>
+
+<form method="post" action="{% url 'delivery:van_sale_confirm' order.id %}">
+  {% csrf_token %}
+  <button type="submit" class="btn btn-phoenix-accent btn-lg w-100" style="padding:18px;font-size:20px;font-weight:600;">Confirm Order</button>
+</form>
+
+<form id="add-item-form" method="post" action="{% url 'delivery:van_sale_add_item' order.id %}" style="display:none;">
+  {% csrf_token %}
+  <input type="hidden" name="product_id" id="hidden-product-id">
+  <input type="hidden" name="quantity" id="hidden-quantity">
+</form>
+
+<script>
+document.getElementById("add-manual-btn").addEventListener("click", () => {
+  const productId = document.getElementById("product-select").value;
+  const qty = document.getElementById("quantity-input").value;
+  if (!productId) { alert("Select a product."); return; }
+  document.getElementById("hidden-product-id").value = productId;
+  document.getElementById("hidden-quantity").value = qty;
+  document.getElementById("add-item-form").submit();
+});
+
+initScanInput({
+  inputId: "scan-input",
+  lookupUrl: "{% url 'inventory:scan_lookup_json' %}",
+  onResult: (data) => {
+    if (data.type !== "product") { alert("Scanned item is not a finished good."); return; }
+    document.getElementById("hidden-product-id").value = data.id;
+    document.getElementById("hidden-quantity").value = 1;
+    document.getElementById("add-item-form").submit();
+  },
+  onError: (msg) => alert(msg),
+});
+</script>
+{% endblock %}
