@@ -368,6 +368,8 @@ class VanSaleOrderItem(models.Model):
     class Meta:
         constraints = [
             models.CheckConstraint(condition=models.Q(unit_price__gte=0), name="vansale_item_price_non_negative"),
+            models.CheckConstraint(condition=models.Q(quantity__gt=0), name="vansale_item_quantity_positive"),
+            models.UniqueConstraint(fields=["order", "product"], name="unique_product_per_vansale"),
         ]
 
     def __str__(self):
@@ -415,14 +417,74 @@ def confirm_van_sale(order: VanSaleOrder):
         item.income = income
         item.save(update_fields=["dispatch_order", "income"])
 
+@transaction.atomic
+def confirm_van_sale(order: VanSaleOrder):
+    """
+    Confirms a DRAFT VanSaleOrder: for each line item, creates a
+    DispatchOrder and reuses inventory.dispatch_stock() to deduct
+    FinishedGoodsStock, then creates a linked Income record.
+
+    NOTE: does NOT send the ORDER_PLACED notification itself — see
+    confirm_van_sale_with_notification() below. Keeping notification
+    creation outside this atomic block means a notification failure
+    (e.g. a DB hiccup) can never roll back an already-completed sale.
+    """
+    if order.status != VanSaleOrder.Status.DRAFT:
+        raise ValidationError(f"Only DRAFT orders can be confirmed (current: {order.get_status_display()}).")
+
+    items = list(order.items.select_related("product"))
+    if not items:
+        raise ValidationError("Cannot confirm an order with no items.")
+
+    income_account, _ = ChartOfAccounts.objects.get_or_create(
+        account_name="Van/Route Sales", defaults={"account_type": ChartOfAccounts.AccountType.INCOME}
+    )
+
+    for item in items:
+        dispatch = DispatchOrder.objects.create(
+            product=item.product, quantity=item.quantity,
+            destination=order.customer.name, warehouse=order.warehouse,
+            created_by=order.created_by,
+        )
+        dispatch_stock(dispatch)
+
+        income = Income.objects.create(
+            account=income_account, customer_name=order.customer.name,
+            product=item.product, quantity=item.quantity, unit_price=item.unit_price,
+            date=order.created_at.date(), payment_status=order.payment_status,
+            dispatch_order=dispatch,
+        )
+
+        item.dispatch_order = dispatch
+        item.income = income
+        item.save(update_fields=["dispatch_order", "income"])
+
     order.status = VanSaleOrder.Status.CONFIRMED
     order.save(update_fields=["status"])
+    return order
 
-    from notifications.services import create_notification
-    create_notification(
-        category="ORDER_PLACED", title=f"New order: {order.customer.name}",
-        message=f"Order #{order.id} for Rs. {order.grand_total} — {order.items.count()} item(s), trip: {order.trip.route_area}.",
-        source_object=order, severity="INFO",
-    )
+
+def confirm_van_sale_with_notification(order: VanSaleOrder):
+    """
+    Wraps confirm_van_sale(): the sale itself is atomic and must succeed
+    or fully roll back. The ORDER_PLACED notification is best-effort —
+    if it fails, the sale still stands (already committed), and the
+    failure is logged rather than silently swallowed or allowed to
+    void a completed transaction.
+    """
+    order = confirm_van_sale(order)
+
+    try:
+        from notifications.services import create_notification
+        create_notification(
+            category="ORDER_PLACED", title=f"New order: {order.customer.name}",
+            message=f"Order #{order.id} for Rs. {order.grand_total} — {order.items.count()} item(s), trip: {order.trip.route_area}.",
+            source_object=order, severity="INFO",
+        )
+    except Exception:
+        import logging
+        logging.getLogger("notifications").exception(
+            f"Failed to send ORDER_PLACED notification for VanSaleOrder {order.id}"
+        )
 
     return order

@@ -12,7 +12,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from inventory.models import Product, Warehouse
-from .models import DeliveryTrip, VanCustomer, VanSaleOrder, VanSaleOrderItem, confirm_van_sale
+from .models import DeliveryTrip, VanCustomer, VanSaleOrder, VanSaleOrderItem, confirm_van_sale_with_notification
 
 
 @login_required
@@ -79,7 +79,7 @@ def van_sale_remove_item(request, order_id, item_id):
 def van_sale_confirm(request, order_id):
     order = get_object_or_404(VanSaleOrder, pk=order_id)
     try:
-        confirm_van_sale(order)
+        confirm_van_sale_with_notification(order)
         messages.success(request, "Order confirmed.")
     except ValidationError as e:
         messages.error(request, str(e))
