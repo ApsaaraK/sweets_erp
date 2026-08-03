@@ -125,3 +125,26 @@ class Income(models.Model):
     def save(self, *args, **kwargs):
         self.total_amount = self.quantity * self.unit_price
         super().save(*args, **kwargs)
+
+# finance/models.py — Expense.Category, add two lines:
+class Category(models.TextChoices):
+    RAW_MATERIAL = "RAW_MATERIAL", "Raw Material Purchase"
+    SALARIES = "SALARIES", "Salaries"
+    UTILITIES = "UTILITIES", "Utilities"
+    RENT = "RENT", "Rent"
+    VEHICLE_FUEL = "VEHICLE_FUEL", "Vehicle Fuel"
+    VEHICLE_MAINTENANCE = "VEHICLE_MAINTENANCE", "Vehicle Maintenance"
+    TRANSPORT = "TRANSPORT", "Transport"
+    OTHER = "OTHER", "Other"
+# finance/models.py — Expense model, add these two fields alongside payroll_batch/purchase_order:
+fuel_log = models.ForeignKey(
+    "delivery.FuelLog", on_delete=models.PROTECT, null=True, blank=True, related_name="expenses",
+)
+maintenance_log = models.ForeignKey(
+    "delivery.MaintenanceLog", on_delete=models.PROTECT, null=True, blank=True, related_name="expenses",
+)
+
+def clean(self):
+    linked_sources = [self.payroll_batch, self.purchase_order, self.fuel_log, self.maintenance_log]
+    if sum(1 for s in linked_sources if s) > 1:
+        raise ValidationError("An expense should link to at most one auto-source.")

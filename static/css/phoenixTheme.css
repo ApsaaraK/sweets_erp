@@ -151,3 +151,92 @@ h1, h2, h3, .navbar-brand, .card-header {
   font-size: 13px;
   vertical-align: middle;
 }
+/* --- Responsive layout --- */
+
+/* Sidebar: fixed column on desktop, off-canvas drawer on mobile/tablet */
+.sidebar-phoenix {
+  width: 190px;
+  transition: transform 0.2s ease;
+}
+
+@media (max-width: 991px) {
+  .sidebar-phoenix {
+    position: fixed;
+    top: 56px;
+    left: 0;
+    bottom: 0;
+    z-index: 1050;
+    transform: translateX(-100%);
+    box-shadow: 2px 0 8px rgba(0,0,0,0.2);
+  }
+  .sidebar-phoenix.open {
+    transform: translateX(0);
+  }
+  #sidebar-backdrop {
+    display: none;
+    position: fixed;
+    inset: 56px 0 0 0;
+    background: rgba(0,0,0,0.4);
+    z-index: 1040;
+  }
+  #sidebar-backdrop.open {
+    display: block;
+  }
+}
+
+@media (min-width: 992px) {
+  #menu-toggle { display: none; }
+  #sidebar-backdrop { display: none !important; }
+}
+
+/* Bottom nav — mobile only */
+.bottom-nav {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  display: flex;
+  background: var(--ph-navy);
+  border-top: 1px solid rgba(255,255,255,0.1);
+  z-index: 1030;
+  padding-bottom: env(safe-area-inset-bottom); /* iOS home-bar clearance */
+}
+.bottom-nav a {
+  flex: 1;
+  text-align: center;
+  color: #C7D3E8;
+  text-decoration: none;
+  font-size: 11px;
+  padding: 8px 0;
+}
+.bottom-nav a span { display: block; margin-top: 2px; }
+.bottom-nav a.active { color: var(--ph-yellow); }
+
+@media (max-width: 991px) {
+  body { padding-bottom: 60px; } /* clear the bottom nav */
+}
+
+/* Tables: horizontal scroll on narrow screens instead of overflow/break */
+.table-phoenix {
+  display: block;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+@media (min-width: 768px) {
+  .table-phoenix { display: table; white-space: normal; }
+}
+
+/* Metric cards: stack cleanly on phone width */
+@media (max-width: 575px) {
+  .metric-card { margin-bottom: 8px; }
+}
+
+/* Large tap targets on touch screens (scan/order-entry pages) */
+@media (max-width: 991px) {
+  .form-control, .form-select, .btn {
+    min-height: 48px;
+    font-size: 16px; /* prevents iOS auto-zoom on input focus */
+  }
+}
+#product-select { min-height: 52px; }
+@media (max-width: 575px) {
+  #notifications-filter-form { flex-direction: column; }
+}

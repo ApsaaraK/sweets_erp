@@ -268,6 +268,27 @@ class StockMovement(models.Model):
         material.save(update_fields=["current_stock_quantity"])
         super().save(*args, **kwargs)
 
+        is_below_reorder = new_balance <= material.reorder_level
+        from notifications.models import NotificationDedupe
+        from notifications.services import create_notification
+
+        dedupe_key = f"rawmaterial:{material.id}"
+        dedupe, created = NotificationDedupe.objects.get_or_create(
+            category="LOW_STOCK", dedupe_key=dedupe_key, defaults={"is_active": False}
+        )
+
+        if is_below_reorder and not dedupe.is_active:
+            dedupe.is_active = True
+            dedupe.save(update_fields=["is_active"])
+            create_notification(
+                category="LOW_STOCK", title=f"Low stock: {material.name}",
+                message=f"{material.name} is at {new_balance} {material.get_unit_of_measure_display()}, at or below reorder level {material.reorder_level}.",
+                source_object=material, severity="WARNING",
+            )
+        elif not is_below_reorder and dedupe.is_active:
+            dedupe.is_active = False
+            dedupe.save(update_fields=["is_active"])
+
 
 def get_low_stock_materials():
     """Raw materials at or below reorder level."""
@@ -567,78 +588,3 @@ def dispatch_stock(dispatch_order: DispatchOrder):
     dispatch_order.status = DispatchOrder.Status.DISPATCHED
     dispatch_order.save(update_fields=["status"])
     return dispatch_order
-
-# inventory/models.py — modify StockMovement.save()
-
-@transaction.atomic
-def save(self, *args, **kwargs):
-    if self.pk is not None:
-        raise ValidationError("StockMovement records are immutable once created — create a new ADJUSTMENT instead of editing.")
-
-    self.full_clean()
-    material = RawMaterial.objects.select_for_update().get(pk=self.raw_material_id)
-    new_balance = material.current_stock_quantity + self.quantity
-
-    if new_balance < 0:
-        raise ValidationError(
-            f"Insufficient stock for {material.name}: have {material.current_stock_quantity}, "
-            f"this movement needs {abs(self.quantity)}."
-        )
-
-    was_below_reorder = material.current_stock_quantity <= material.reorder_level
-    material.current_stock_quantity = new_balance
-    self.balance_after = new_balance
-    material.save(update_fields=["current_stock_quantity"])
-    super().save(*args, **kwargs)
-
-    # --- LOW_STOCK notification trigger ---
-    is_below_reorder = new_balance <= material.reorder_level
-    from notifications.models import NotificationDedupe
-    from notifications.services import create_notification
-
-    dedupe_key = f"rawmaterial:{material.id}"
-    if is_below_reorder and not was_below_reorder:
-        # Just crossed below threshold — notify and mark active.
-        dedupe, _ = NotificationDedupe.objects.get_or_create(
-            category="LOW_STOCK", dedupe_key=dedupe_key, defaults={"is_active": True}
-        )
-        if not dedupe.is_active:
-            dedupe.is_active = True
-            dedupe.save(update_fields=["is_active"])
-            create_notification(
-                category="LOW_STOCK", title=f"Low stock: {material.name}",
-                message=f"{material.name} is at {new_balance} {material.get_unit_of_measure_display()}, at or below reorder level {material.reorder_level}.",
-                source_object=material, severity="WARNING",
-            )
-        elif dedupe._state.adding is False and dedupe.last_notified_at is None:
-            pass  # already handled by get_or_create default
-    elif is_below_reorder and was_below_reorder:
-        pass  # still low, already notified — no spam
-    elif not is_below_reorder and was_below_reorder:
-        # Recovered above threshold — clear dedupe so a future drop re-notifies.
-        NotificationDedupe.objects.filter(category="LOW_STOCK", dedupe_key=dedupe_key).update(is_active=False)
-
-# --- LOW_STOCK notification trigger (cleaner version) ---
-    is_below_reorder = new_balance <= material.reorder_level
-    from notifications.models import NotificationDedupe
-    from notifications.services import create_notification
-
-    dedupe_key = f"rawmaterial:{material.id}"
-    dedupe, created = NotificationDedupe.objects.get_or_create(
-        category="LOW_STOCK", dedupe_key=dedupe_key, defaults={"is_active": False}
-    )
-
-    if is_below_reorder and not dedupe.is_active:
-        dedupe.is_active = True
-        dedupe.save(update_fields=["is_active"])
-        create_notification(
-            category="LOW_STOCK", title=f"Low stock: {material.name}",
-            message=f"{material.name} is at {new_balance} {material.get_unit_of_measure_display()}, at or below reorder level {material.reorder_level}.",
-            source_object=material, severity="WARNING",
-        )
-    elif not is_below_reorder and dedupe.is_active:
-        dedupe.is_active = False
-        dedupe.save(update_fields=["is_active"])
-
-# delivery/models.py — add this new model
-

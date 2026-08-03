@@ -152,3 +152,18 @@ def supervisor_dashboard(request):
         "attendance_present_count": attendance_today.filter(status=Attendance.Status.PRESENT).count(),
     }
     return render(request, "dashboard/home.html", context)
+# dashboard/views.py — add this
+from django.http import JsonResponse
+from delivery.models import VanSaleOrder
+
+@login_required
+def check_new_orders(request):
+    """Returns whether any VanSaleOrder was confirmed after the given timestamp."""
+    since = request.GET.get("since")
+    qs = VanSaleOrder.objects.filter(status=VanSaleOrder.Status.CONFIRMED)
+    if since:
+        from django.utils.dateparse import parse_datetime
+        since_dt = parse_datetime(since)
+        if since_dt:
+            qs = qs.filter(created_at__gt=since_dt)
+    return JsonResponse({"has_new": qs.exists(), "checked_at": timezone.now().isoformat()})

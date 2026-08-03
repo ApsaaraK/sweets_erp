@@ -190,3 +190,27 @@
     </table>
   {% endif %}
 {% endblock %}
+{% if role == "Inventory" or role == "Supervisor" %}
+<script>
+// Poll for newly placed orders so Warehouse/Supervisor see them without
+// a manual refresh — same interval as the notification bell.
+function pollDashboard() {
+  fetch(window.location.pathname, { headers: { "X-Requested-With": "XMLHttpRequest" } })
+    .then(r => r.text())
+    .then(html => {
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(html, "text/html");
+      const newContent = doc.querySelector("main") || doc.body;
+      // Only swap the metric cards + tables, not the whole page (avoids losing scroll position / focus)
+      const current = document.querySelector(".row.g-3.mb-4");
+      const incoming = newContent.querySelector(".row.g-3.mb-4");
+      if (current && incoming) current.innerHTML = incoming.innerHTML;
+
+      const currentTable = document.querySelector("table.table-phoenix tbody");
+      const incomingTable = newContent.querySelector("table.table-phoenix tbody");
+      if (currentTable && incomingTable) currentTable.innerHTML = incomingTable.innerHTML;
+    });
+}
+setInterval(pollDashboard, 20000);
+</script>
+{% endif %}
